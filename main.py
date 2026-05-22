@@ -8,6 +8,9 @@ from tkinter import *
 # Import popup message boxes
 from tkinter import messagebox
 
+# Import json module
+import json
+
 
 # =========================================================
 #               PASSWORD GENERATOR FUNCTION
@@ -15,16 +18,16 @@ from tkinter import messagebox
 
 def generate_password():
     """
-    Generates sample password automatically
+    Generates a sample password automatically
     """
 
-    # Sample generated password
+    # Sample password
     password = "A1b2C3d4!"
 
     # Remove old password
     password_entry.delete(0, END)
 
-    # Insert generated password
+    # Insert new password
     password_entry.insert(0, password)
 
 
@@ -34,13 +37,24 @@ def generate_password():
 
 def save_password():
     """
-    Saves website, email and password into file
+    Saves website, email and password into JSON file
     """
 
-    # Get text from entry fields
+    # Get values from entry fields
     website = website_entry.get()
     email = email_entry.get()
     password = password_entry.get()
+
+    # -----------------------------------------------------
+    # Create dictionary
+    # -----------------------------------------------------
+
+    new_data = {
+        website: {
+            "email": email,
+            "password": password
+        }
+    }
 
     # -----------------------------------------------------
     # Check empty fields
@@ -69,27 +83,112 @@ def save_password():
         )
 
         # -------------------------------------------------
-        # Save data if user clicks OK
+        # Save if user clicks OK
         # -------------------------------------------------
 
         if is_ok:
 
-            # Open file in append mode
-            with open("data.txt", "a") as data_file:
+            try:
 
-                # Write data into file
-                data_file.write(
-                    f"{website} | {email} | {password}\n"
-                )
+                # Open JSON file
+                with open("data.json", "r") as data_file:
 
-            # Clear website field
-            website_entry.delete(0, END)
+                    # Read old data
+                    data = json.load(data_file)
 
-            # Clear password field
-            password_entry.delete(0, END)
+            except FileNotFoundError:
 
-            # Put cursor back into website field
-            website_entry.focus()
+                # Create file if not found
+                with open("data.json", "w") as data_file:
+
+                    json.dump(
+                        new_data,
+                        data_file,
+                        indent=4
+                    )
+
+            else:
+
+                # Update old data
+                data.update(new_data)
+
+                # Save updated data
+                with open("data.json", "w") as data_file:
+
+                    json.dump(
+                        data,
+                        data_file,
+                        indent=4
+                    )
+
+            finally:
+
+                # Clear website field
+                website_entry.delete(0, END)
+
+                # Clear password field
+                password_entry.delete(0, END)
+
+                # Put cursor back
+                website_entry.focus()
+
+
+# =========================================================
+#                    SEARCH FUNCTION
+# =========================================================
+
+def search_password():
+    """
+    Searches saved website credentials
+    """
+
+    # Get website name
+    website = website_entry.get()
+
+    try:
+
+        # Open JSON file
+        with open("data.json", "r") as data_file:
+
+            # Load JSON data
+            data = json.load(data_file)
+
+    except FileNotFoundError:
+
+        # Show popup if file missing
+        messagebox.showerror(
+            title="Error",
+            message="No data file found!"
+        )
+
+    else:
+
+        # -------------------------------------------------
+        # Check if website exists
+        # -------------------------------------------------
+
+        if website in data:
+
+            # Get email
+            email = data[website]["email"]
+
+            # Get password
+            password = data[website]["password"]
+
+            # Show credentials
+            messagebox.showinfo(
+                title=website,
+                message=f"Email: {email}"
+                        f"\nPassword: {password}"
+            )
+
+        else:
+
+            # Show error if website not found
+            messagebox.showerror(
+                title="Not Found",
+                message=f"No details for {website} exists."
+            )
 
 
 # =========================================================
@@ -99,13 +198,13 @@ def save_password():
 # Create main window
 window = Tk()
 
-# Set title
+# Window title
 window.title("Password Manager")
 
-# Increase window size
+# Window size
 window.geometry("750x600")
 
-# Add padding around window
+# Window padding
 window.config(
     padx=75,
     pady=75
@@ -116,7 +215,6 @@ window.config(
 #                    FONT SETTINGS
 # =========================================================
 
-# Fonts used in app
 LABEL_FONT = ("Arial", 12)
 BUTTON_FONT = ("Arial", 11)
 ENTRY_FONT = ("Arial", 11)
@@ -126,7 +224,7 @@ ENTRY_FONT = ("Arial", 11)
 #                    CANVAS SETUP
 # =========================================================
 
-# Create canvas for logo
+# Create canvas
 canvas = Canvas(
     width=300,
     height=300,
@@ -136,7 +234,7 @@ canvas = Canvas(
 # Load logo image
 logo_img = PhotoImage(file="logo.png")
 
-# Add image to canvas
+# Add image
 canvas.create_image(
     150,
     150,
@@ -196,29 +294,55 @@ password_label.grid(
 
 
 # =========================================================
-#                        ENTRIES
+#                  WEBSITE FRAME
 # =========================================================
 
-# Website entry field
-website_entry = Entry(
-    width=44,
-    font=ENTRY_FONT
-)
+# Frame keeps website entry and search button together
+website_frame = Frame(window)
 
-website_entry.grid(
+website_frame.grid(
     column=1,
     row=1,
     columnspan=2,
-    pady=10,
     sticky="w"
 )
+
+# Website entry
+website_entry = Entry(
+    website_frame,
+    width=24,
+    font=ENTRY_FONT
+)
+
+# Place website entry
+website_entry.pack(side=LEFT)
 
 # Automatically place cursor here
 website_entry.focus()
 
+# Search button
+search_button = Button(
+    website_frame,
+    text="Search",
+    width=16,
+    font=BUTTON_FONT,
+    command=search_password
+)
+
+# Place search button VERY close to entry
+search_button.pack(
+    side=LEFT,
+    padx=(3, 0)
+)
+
+
+# =========================================================
+#                    EMAIL ENTRY
+# =========================================================
+
 # Email entry field
 email_entry = Entry(
-    width=44,
+    width=43,
     font=ENTRY_FONT
 )
 
@@ -230,15 +354,18 @@ email_entry.grid(
     sticky="w"
 )
 
-# Insert default email
-email_entry.insert(0, "example@gmail.com")
+# Default email
+email_entry.insert(
+    0,
+    "example@gmail.com"
+)
 
 
 # =========================================================
 #                  PASSWORD FRAME
 # =========================================================
 
-# Frame keeps password entry and button aligned perfectly
+# Frame keeps password widgets aligned
 password_frame = Frame(window)
 
 password_frame.grid(
@@ -258,10 +385,6 @@ password_entry = Entry(
 # Place password entry
 password_entry.pack(side=LEFT)
 
-# ---------------------------------------------------------
-# Add LITTLE SPACE between entry and button
-# ---------------------------------------------------------
-
 # Generate password button
 generate_password_button = Button(
     password_frame,
@@ -271,7 +394,7 @@ generate_password_button = Button(
     command=generate_password
 )
 
-# Small spacing using padx
+# Place button beside password field
 generate_password_button.pack(
     side=LEFT,
     padx=(5, 0)
@@ -282,17 +405,11 @@ generate_password_button.pack(
 #                        ADD BUTTON
 # =========================================================
 
-# Make Add button same width as
-# password entry + generate password button
-
+# Add button
 add_button = Button(
     text="Add",
-
-    # Bigger width for proper alignment
     width=38,
-
     font=BUTTON_FONT,
-
     command=save_password
 )
 
@@ -309,5 +426,5 @@ add_button.grid(
 #                    MAIN LOOP
 # =========================================================
 
-# Keeps application running
+# Keeps app running
 window.mainloop()
